@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png"><title>Mediscope O2 Job Card</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#dfe7ea;color:#000;font:10.5pt Arial,sans-serif}
+nav{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:10px;background:#0d4f5c;color:#fff}
+nav button,nav select{font:inherit;padding:8px 12px}
+#msg{width:100%;text-align:center;min-height:1em}
+#card{background:#fff;max-width:210mm;margin:12px auto;padding:8mm}
+h1{margin:0;font-size:17pt;color:#0d4f5c}h2{margin:0 0 2mm;font-size:11pt}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:0 6mm}
+.f{display:flex;gap:2mm;align-items:flex-end;padding-top:1.5mm}
+input[type=text],input[type=date]{flex:1;min-width:0;border:0;border-bottom:1px solid #555;font:inherit;background:none;padding:1px}
+table{width:100%;border-collapse:collapse;margin-top:3mm}
+td,th{border:1px solid #555;padding:.7mm 2mm;text-align:left}
+td label{display:inline-block;min-width:25mm;white-space:nowrap}
+input[type=checkbox]{vertical-align:middle;margin:0 1mm 0 0}
+.s{display:flex;gap:8mm;margin-top:11mm}.s div{flex:1;border-top:1px solid #000;text-align:center}
+@media(max-width:600px){.g{grid-template-columns:1fr}#card{padding:4mm}td label{min-width:0;margin-right:3mm;white-space:normal}}
+@page{size:A4;margin:9mm}
+@media print{body{background:#fff}nav{display:none}#card{margin:0;padding:0;max-width:none}.g{grid-template-columns:1fr 1fr}input[type=date]:not(.v){color:transparent}}
+
+nav{position:sticky;top:0;background:#17365d}nav button{border:0;border-radius:4px;background:#d9eaf7;color:#17365d;cursor:pointer}#save{background:#fff;font-weight:bold}
+h1,h2{text-align:center;margin:0;padding:1.5mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+h1{background:#17365d;color:#fff;font-size:18pt}h2{background:#d9eaf7;color:#17365d;font-size:10pt}
+h3,th{background:#17365d;color:#fff;font-size:9.5pt;margin:2mm 0 0;padding:1mm 2mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.f{color:#17365d;font-weight:bold;font-size:9pt}.f input{color:#000;font-weight:normal;font-size:10.5pt}
+table{margin-top:0}td{border-color:#9fb3c8;padding:.45mm 2mm}td:first-child{background:#d9eaf7;color:#17365d;width:58%;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+th{border-color:#17365d}.s{margin-top:9mm}
+@media screen{td label{cursor:pointer;border:1px solid #9fb3c8;border-radius:4px;padding:1.5mm 2mm;margin:1px 2mm 1px 0}td label:has(:checked){background:#17365d;color:#fff}input[type=text]:focus{background:#fff6c2}}
+
+h1{letter-spacing:.18em}
+@media print{
+h1{background:#000;color:#fff;border-radius:2mm 2mm 0 0;font-size:20pt}
+h2{background:#fff;color:#000;border:1.5pt solid #000;border-top:0;border-radius:0 0 2mm 2mm;font-size:10.5pt;padding:1mm}
+h3{background:#fff;color:#000;border-bottom:1.5pt solid #000;padding:0 0 .6mm;margin-top:2.5mm}
+th{background:#e6e6e6;color:#000;border-color:#000}
+td{border:0;border-bottom:.5pt solid #999}td:first-child{background:#fff;color:#000}
+tr:nth-child(odd) td{background:#f2f2f2;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+table{border:1pt solid #000}.f{color:#000}
+input[type=checkbox]{appearance:none;width:3.6mm;height:3.6mm;border:1pt solid #000;text-align:center;font:bold 9pt/3mm Arial}
+input[type=checkbox]:checked::after{content:"✓"}
+}
+select{font:inherit}.f select{flex:1;border:0;border-bottom:1px solid #555;background:#fff;color:#000}@media print{.f select{appearance:none}}
+</style></head><body>
+<nav>
+<button id="new">New card</button><button id="save">Save</button><button id="print">Print / PDF</button><button id="blank">Blank card</button>
+<select id="list"></select>
+<select id="dev"><option value="L">Laptop (L)</option><option value="P">Phone 1 (P)</option><option value="Q">Phone 2 (Q)</option></select>
+<button id="csv">Backup (CSV)</button><button id="allok">All OK</button><button id="sync">Sync</button><button id="setup">Setup</button><div id="msg"></div>
+</nav>
+<main id="card">
+<h1>MEDISCOPE</h1><h2>Oxygen Concentrator Service Job Card</h2>
+<h3>1. Customer and machine details</h3><div class="g" id="top"></div><h3>2. Service checklist</h3>
+<table id="checks"><tr><th>Check</th><th>Result</th></tr></table>
+<h3>3. Complaint and notes</h3><div id="notes"></div>
+<h3>4. Technician and handover</h3><div class="g" id="end"></div>
+<div class="s"><div>Technician signature</div><div>Customer signature</div></div>
+</main>
+<script>
+const $=i=>document.getElementById(i),KEY='mediscope_o2';
+function fields(id,a){for(const n of a){const d=document.createElement('label');d.className='f';d.textContent=n;const i=document.createElement('input');i.type=/date/i.test(n)?'date':'text';i.name=n;d.append(i);$(id).append(d)}}
+fields('top',['Job card no.','Starting date','Customer','Mobile','Serial no.','Brand','Model','Status','Purity before (%)','Purity after (%)']);
+const R='OK|Replaced',F='OK|Rectified',Y='Yes';
+[['Name sticker on concentrator',Y],['Sponge',R],['Dust cleaned',Y],['Flow meter',R],['Capacitor',R],['Fan (working and proper speed)',R],['Fan wire clip or sticker placed',Y],['Compressor manifold',F],['Compressor black cap',F],['Compressor pressure (check by finger)',R],['Switch','OK|Cleaned'],['Sticker on sieve bed',Y],['Rubber cap on sieve bed',Y],['Pressure regulator metal clip placed properly',Y],['Valve wire and yellow tube placed properly',Y],['Alarm LEDs',F],['All screws fitted',Y],['Wheels',R],['Cleaned with spirit',Y],['Intake filter','Checked|Replaced'],['Run test: kept ON for 30 minutes',Y]].forEach(([n,o])=>{
+const r=$('checks').insertRow();r.insertCell().textContent=n;const c=r.insertCell();
+for(const v of o.split('|')){const l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.name=n;i.value=v;l.append(i,v);c.append(l)}});
+fields('notes',['Customer complaint','Accessories received','Technician notes']);
+fields('end',['Technician name','Date of handover']);
+for(const [n,o] of [['Brand',['Philips EverFlo','Evox','Oxymed Mini','Yuwell','Other']],['Status',['Received','Completed','Delivered']]]){const i=document.querySelector('[name="'+n+'"]'),x=document.createElement('select');x.name=n;x.append(new Option(''),...o.map(v=>new Option(v)));i.replaceWith(x)}
+const q=s=>[...document.querySelectorAll('#card '+s)],txt=()=>q('input:not([type=checkbox]),select'),box=()=>q('input[type=checkbox]'),el=n=>txt().find(i=>i.name===n);
+let db={},ok=true,dirty=false,current='';
+try{db=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){ok=false}
+const say=t=>$('msg').textContent=t;
+const marks=()=>txt().forEach(i=>i.classList.toggle('v',!!i.value));
+function list(){$('list').replaceChildren(new Option('Open old card…',''),...Object.keys(db).sort().reverse().map(k=>new Option([k,db[k]['Customer'],db[k]['Serial no.'],db[k]['Status']].filter(Boolean).join(' | '),k)))}
+function clear(){txt().forEach(i=>i.value='');box().forEach(i=>i.checked=false);current='';dirty=false;marks()}
+const leave=()=>!dirty||confirm('Unsaved changes will be lost. Continue?');
+function fresh(){clear();const d=new Date(),p='MED/O2/'+d.getFullYear()+'/'+$('dev').value+'-';
+const n=Math.max(0,...Object.keys(db).filter(k=>k.startsWith(p)).map(k=>+k.slice(p.length)))+1;
+el('Job card no.').value=p+String(n).padStart(4,'0');el('Starting date').value=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);el('Status').value='Received';marks()}
+$('card').addEventListener('input',e=>{dirty=true;const t=e.target;if(t.type==='checkbox'&&t.checked)box().forEach(b=>{if(b!==t&&b.name===t.name)b.checked=false});marks()});
+$('new').onclick=()=>{if(leave())fresh()};
+$('blank').onclick=()=>{if(leave()){clear();window.print()}};
+$('print').onclick=()=>window.print();
+$('save').onclick=()=>{const k=el('Job card no.').value.trim();
+if(!k||!el('Customer').value.trim())return say('Enter the job card number and customer name.');
+if(db[k]&&k!==current&&!confirm(k+' already exists. Replace it?'))return;
+const r={};txt().forEach(i=>r[i.name]=i.value);box().forEach(i=>{r[i.name]=r[i.name]||'';if(i.checked)r[i.name]=i.value});
+r.id=(k===current&&db[k]&&db[k].id)||Date.now()+'-'+Math.random().toString(36).slice(2);r.u=Date.now();r.d=1;
+const next={...db,[k]:r};
+try{if(!ok)throw 0;localStorage.setItem(KEY,JSON.stringify(next))}catch(e){return say('Not saved: this browser is blocking storage. Download the file and open it in Chrome.')}
+db=next;current=k;dirty=false;list();say('Saved '+k);sync()};
+$('list').onchange=e=>{const k=e.target.value;e.target.value='';if(!k||!leave())return;clear();const r=db[k];txt().forEach(i=>i.value=r[i.name]||'');box().forEach(i=>i.checked=r[i.name]===i.value);current=k;marks()};
+$('csv').onclick=()=>{const rows=Object.values(db);if(!rows.length)return say('No saved cards yet.');
+const h=Object.keys(rows[0]),cell=v=>'"'+String(v||'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+[h,...rows.map(r=>h.map(k=>r[k]))].map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv'}));a.download='O2_job_register.csv';a.click()};
+try{$('dev').value=localStorage.getItem(KEY+'_dev')||(innerWidth<600?'P':'L')}catch(e){}
+$('dev').onchange=()=>{try{localStorage.setItem(KEY+'_dev',$('dev').value)}catch(e){}};
+addEventListener('beforeunload',e=>{if(dirty)e.preventDefault()});
+
+const SUG=['Customer','Serial no.'];
+SUG.forEach((n,x)=>{const d=document.createElement('datalist');d.id='sug'+x;document.body.append(d);el(n).setAttribute('list',d.id);el(n).autocomplete='off';
+el(n).addEventListener('focus',()=>d.replaceChildren(...[...new Set(Object.values(db).map(r=>r[n]).filter(Boolean))].map(v=>new Option(v))));
+el(n).addEventListener('change',()=>{const v=el(n).value.trim().toLowerCase();if(!v)return;
+const old=Object.values(db).filter(r=>(r[n]||'').trim().toLowerCase()===v).sort((a,b)=>b['Starting date'].localeCompare(a['Starting date']));if(!old.length)return;
+for(const k of x?['Customer','Mobile','Brand','Model']:['Mobile'])if(!el(k).value)el(k).value=old[0][k]||'';
+marks();say(old.length+' earlier card(s). Last: '+old[0]['Job card no.']+', '+old[0]['Starting date'])})});
+const get=k=>{try{return localStorage.getItem(KEY+k)||''}catch(e){return ''}},put=(k,v)=>localStorage.setItem(KEY+k,v);
+let busy=false,again=false;
+async function sync(){const url=get('_url');if(!url||!ok)return;if(busy){again=true;return}busy=true;
+try{const send=Object.entries(db).filter(([k,r])=>r.d).map(([k,r])=>({...r,'Job card no.':k}));
+const res=await(await fetch(url,{method:'POST',credentials:'omit',body:JSON.stringify({pin:get('_pin'),since:+get('_since')||0,records:send})})).json();
+if(res.error)throw Error(res.error);
+for(const r of send){const k=r['Job card no.'];if(db[k].u===r.u&&!res.clash.includes(k))db[k].d=0}
+for(const r of res.records){const k=r['Job card no.'];if(!db[k]||!db[k].d)db[k]={...r,d:0}}
+put('',JSON.stringify(db));put('_since',res.now);list();
+say(res.clash.length?'Same number used on two devices, not synced: '+res.clash.join(', '):'Synced')}
+catch(e){say('Saved on this device. Not synced: '+e.message)}
+busy=false;if(again){again=false;sync()}}
+$('sync').onclick=()=>{if(!get('_url'))return say('Press Setup first.');sync()};
+$('setup').onclick=()=>{const u=prompt('Apps Script web app URL',get('_url'));if(u===null)return;const p=prompt('PIN',get('_pin'));if(p===null)return;put('_url',u.trim());put('_pin',p.trim());put('_since','0');sync()};
+$('allok').onclick=()=>{const done=new Set(box().filter(b=>b.checked).map(b=>b.name));box().forEach(b=>{if(!done.has(b.name)){b.checked=true;done.add(b.name)}});el('Status').value='Completed';dirty=true;marks()};
+addEventListener('online',sync);
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
+list();fresh();sync();
+</script></body></html>
