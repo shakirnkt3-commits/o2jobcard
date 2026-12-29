@@ -42,13 +42,20 @@ input[type=checkbox]{appearance:none;width:3.6mm;height:3.6mm;border:1pt solid #
 input[type=checkbox]:checked::after{content:"✓"}
 }
 select{font:inherit}.f select{flex:1;border:0;border-bottom:1px solid #555;background:#fff;color:#000}@media print{.f select{appearance:none}}
-</style></head><body>
-<nav>
+#dash,#cfg{max-width:210mm;margin:12px auto;padding:0 8px}#find,#cfg input,#cfg textarea{display:block;width:100%;font:16px Arial;padding:10px;margin:6px 0}
+#counts{display:flex;gap:6px}#counts button{flex:1;padding:10px 2px;border:0;border-radius:6px;background:#17365d;color:#fff;font:bold 13px Arial}
+#hits button{display:block;width:100%;text-align:left;margin:6px 0;padding:10px;border:1px solid #9fb3c8;border-radius:6px;background:#fff;color:#000;font:14px Arial}
+#list{display:none}body.home #card,body:not(.home) #dash{display:none}#cfg button{padding:10px 16px}
+@media print{#dash,#cfg{display:none!important}body.home #card{display:block}}
+</style></head><body class="home">
+<nav><button id="home">Home</button><button id="wa">WhatsApp</button><button id="cfgbtn" hidden>Settings</button>
 <button id="new">New card</button><button id="save">Save</button><button id="print">Print / PDF</button><button id="blank">Blank card</button>
 <select id="list"></select>
 <select id="dev"><option value="L">Laptop (L)</option><option value="P">Phone 1 (P)</option><option value="Q">Phone 2 (Q)</option></select>
 <button id="csv">Backup (CSV)</button><button id="allok">All OK</button><button id="sync">Sync</button><button id="setup">Setup</button><div id="msg"></div>
 </nav>
+<section id="dash"><div id="counts"></div><input id="find" placeholder="Search name, mobile, serial or job no."><div id="hits"></div></section>
+<section id="cfg" hidden><label>Company address / phone<input id="co"></label><label>Brands (one per line)<textarea id="br" rows="6"></textarea></label><label>Checklist (Item | OK/Replaced)<textarea id="cl" rows="14"></textarea></label><button id="cfgsave">Save settings</button></section>
 <main id="card">
 <h1>MEDISCOPE</h1><h2>Oxygen Concentrator Service Job Card</h2>
 <h3>1. Customer and machine details</h3><div class="g" id="top"></div><h3>2. Service checklist</h3>
@@ -59,15 +66,16 @@ select{font:inherit}.f select{flex:1;border:0;border-bottom:1px solid #555;backg
 </main>
 <script>
 const $=i=>document.getElementById(i),KEY='mediscope_o2';
+let CFG={};try{CFG=JSON.parse(localStorage.getItem(KEY+'_cfg'))||{}}catch(e){}
 function fields(id,a){for(const n of a){const d=document.createElement('label');d.className='f';d.textContent=n;const i=document.createElement('input');i.type=/date/i.test(n)?'date':'text';i.name=n;d.append(i);$(id).append(d)}}
-fields('top',['Job card no.','Starting date','Customer','Mobile','Serial no.','Brand','Model','Status','Purity before (%)','Purity after (%)']);
+fields('top',['Job card no.','Starting date','Customer','Mobile','Serial no.','Brand','Model','Status','Job type','Purity before (%)','Purity after (%)']);
 const R='OK|Replaced',F='OK|Rectified',Y='Yes';
-[['Name sticker on concentrator',Y],['Sponge',R],['Dust cleaned',Y],['Flow meter',R],['Capacitor',R],['Fan (working and proper speed)',R],['Fan wire clip or sticker placed',Y],['Compressor manifold',F],['Compressor black cap',F],['Compressor pressure (check by finger)',R],['Switch','OK|Cleaned'],['Sticker on sieve bed',Y],['Rubber cap on sieve bed',Y],['Pressure regulator metal clip placed properly',Y],['Valve wire and yellow tube placed properly',Y],['Alarm LEDs',F],['All screws fitted',Y],['Wheels',R],['Cleaned with spirit',Y],['Intake filter','Checked|Replaced'],['Run test: kept ON for 30 minutes',Y]].forEach(([n,o])=>{
+(CFG.checks||[['Name sticker on concentrator',Y],['Sponge',R],['Dust cleaned',Y],['Flow meter',R],['Capacitor',R],['Fan (working and proper speed)',R],['Fan wire clip or sticker placed',Y],['Compressor manifold',F],['Compressor black cap',F],['Compressor pressure (check by finger)',R],['Switch','OK|Cleaned'],['Sticker on sieve bed',Y],['Rubber cap on sieve bed',Y],['Pressure regulator metal clip placed properly',Y],['Valve wire and yellow tube placed properly',Y],['Alarm LEDs',F],['All screws fitted',Y],['Wheels',R],['Cleaned with spirit',Y],['Intake filter','Checked|Replaced'],['Run test: kept ON for 30 minutes',Y]]).forEach(([n,o])=>{
 const r=$('checks').insertRow();r.insertCell().textContent=n;const c=r.insertCell();
 for(const v of o.split('|')){const l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.name=n;i.value=v;l.append(i,v);c.append(l)}});
 fields('notes',['Customer complaint','Accessories received','Technician notes']);
 fields('end',['Technician name','Date of handover']);
-for(const [n,o] of [['Brand',['Philips EverFlo','Evox','Oxymed Mini','Yuwell','Other']],['Status',['Received','Completed','Delivered']]]){const i=document.querySelector('[name="'+n+'"]'),x=document.createElement('select');x.name=n;x.append(new Option(''),...o.map(v=>new Option(v)));i.replaceWith(x)}
+for(const [n,o] of [['Brand',CFG.brands||['Philips EverFlo','Evox','Oxymed Mini','Yuwell','Other']],['Status',['Received','Completed','Delivered']],['Job type',['Customer','Own rental']]]){const i=document.querySelector('[name="'+n+'"]'),x=document.createElement('select');x.name=n;x.append(new Option(''),...o.map(v=>new Option(v)));i.replaceWith(x)}
 const q=s=>[...document.querySelectorAll('#card '+s)],txt=()=>q('input:not([type=checkbox]),select'),box=()=>q('input[type=checkbox]'),el=n=>txt().find(i=>i.name===n);
 let db={},ok=true,dirty=false,current='';
 try{db=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){ok=false}
@@ -78,7 +86,7 @@ function clear(){txt().forEach(i=>i.value='');box().forEach(i=>i.checked=false);
 const leave=()=>!dirty||confirm('Unsaved changes will be lost. Continue?');
 function fresh(){clear();const d=new Date(),p='MED/O2/'+d.getFullYear()+'/'+$('dev').value+'-';
 const n=Math.max(0,...Object.keys(db).filter(k=>k.startsWith(p)).map(k=>+k.slice(p.length)))+1;
-el('Job card no.').value=p+String(n).padStart(4,'0');el('Starting date').value=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);el('Status').value='Received';marks()}
+el('Job card no.').value=p+String(n).padStart(4,'0');el('Starting date').value=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);el('Status').value='Received';el('Job type').value='Customer';el('Technician name').value=get('_user');marks()}
 $('card').addEventListener('input',e=>{dirty=true;const t=e.target;if(t.type==='checkbox'&&t.checked)box().forEach(b=>{if(b!==t&&b.name===t.name)b.checked=false});marks()});
 $('new').onclick=()=>{if(leave())fresh()};
 $('blank').onclick=()=>{if(leave()){clear();window.print()}};
@@ -88,7 +96,7 @@ if(!k||!el('Customer').value.trim())return say('Enter the job card number and cu
 if(db[k]&&k!==current&&!confirm(k+' already exists. Replace it?'))return;
 const r={};txt().forEach(i=>r[i.name]=i.value);box().forEach(i=>{r[i.name]=r[i.name]||'';if(i.checked)r[i.name]=i.value});
 r.id=(k===current&&db[k]&&db[k].id)||Date.now()+'-'+Math.random().toString(36).slice(2);r.u=Date.now();r.d=1;
-const next={...db,[k]:r};
+const next={...db,[k]:{...(k===current?db[k]:{}),...r}};
 try{if(!ok)throw 0;localStorage.setItem(KEY,JSON.stringify(next))}catch(e){return say('Not saved: this browser is blocking storage. Download the file and open it in Chrome.')}
 db=next;current=k;dirty=false;list();say('Saved '+k);sync()};
 $('list').onchange=e=>{const k=e.target.value;e.target.value='';if(!k||!leave())return;clear();const r=db[k];txt().forEach(i=>i.value=r[i.name]||'');box().forEach(i=>i.checked=r[i.name]===i.value);current=k;marks()};
@@ -110,11 +118,13 @@ const get=k=>{try{return localStorage.getItem(KEY+k)||''}catch(e){return ''}},pu
 let busy=false,again=false;
 async function sync(){const url=get('_url');if(!url||!ok)return;if(busy){again=true;return}busy=true;
 try{const send=Object.entries(db).filter(([k,r])=>r.d).map(([k,r])=>({...r,'Job card no.':k}));
-const res=await(await fetch(url,{method:'POST',credentials:'omit',body:JSON.stringify({pin:get('_pin'),since:+get('_since')||0,records:send})})).json();
+const res=await(await fetch(url,{method:'POST',credentials:'omit',body:JSON.stringify({pin:get('_pin'),since:+get('_since')||0,records:send,config:CFG.d?CFG:null})})).json();
 if(res.error)throw Error(res.error);
 for(const r of send){const k=r['Job card no.'];if(db[k].u===r.u&&!res.clash.includes(k))db[k].d=0}
 for(const r of res.records){const k=r['Job card no.'];if(!db[k]||!db[k].d)db[k]={...r,d:0}}
-put('',JSON.stringify(db));put('_since',res.now);list();
+put('',JSON.stringify(db));put('_user',res.user);put('_role',res.role);
+if(res.config){const changed=JSON.stringify({...CFG,d:0})!==JSON.stringify({...res.config,d:0});CFG={...res.config,d:0};put('_cfg',JSON.stringify(CFG));if(changed&&!dirty&&document.body.classList.contains('home'))location.reload()}
+role();put('_since',res.now);list();
 say(res.clash.length?'Same number used on two devices, not synced: '+res.clash.join(', '):'Synced')}
 catch(e){say('Saved on this device. Not synced: '+e.message)}
 busy=false;if(again){again=false;sync()}}
@@ -123,5 +133,24 @@ $('setup').onclick=()=>{const u=prompt('Apps Script web app URL',get('_url'));if
 $('allok').onclick=()=>{const done=new Set(box().filter(b=>b.checked).map(b=>b.name));box().forEach(b=>{if(!done.has(b.name)){b.checked=true;done.add(b.name)}});el('Status').value='Completed';dirty=true;marks()};
 addEventListener('online',sync);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
-list();fresh();sync();
+const view=v=>{document.body.classList.toggle('home',v!=='card');$('card').style.display=v==='cfg'?'none':'';$('dash').style.display=v==='cfg'?'none':'';$('cfg').hidden=v!=='cfg'};
+let filter='';
+function openCard(k){const r=db[k];document.querySelectorAll('#card select').forEach(x=>{const v=r[x.name];if(v&&![...x.options].some(o=>o.value===v))x.add(new Option(v))});$('list').onchange({target:{value:k}});if(current===k)view('card')}
+const btn=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;return b};
+function dash(){const all=Object.entries(db);$('counts').replaceChildren(...['','Received','Completed','Delivered'].map(t=>btn((t||'All')+' '+all.filter(([k,r])=>!t||r.Status===t).length,()=>{filter=t;dash()})));
+const q=$('find').value.toLowerCase();$('hits').replaceChildren(...all.filter(([k,r])=>(!filter||r.Status===filter)&&[k,r.Customer,r.Mobile,r['Serial no.']].join(' ').toLowerCase().includes(q)).sort((a,b)=>b[1].u-a[1].u).slice(0,50).map(([k,r])=>btn([r.Customer,r.Brand,r['Serial no.'],r.Status,k].filter(Boolean).join(' · '),()=>openCard(k))))}
+const list0=list;list=()=>{list0();dash()};
+const role=()=>{$('cfgbtn').hidden=get('_role')!=='Admin';if(CFG.company)document.querySelector('h2').textContent='Oxygen Concentrator Service Job Card · '+CFG.company};
+$('find').oninput=dash;
+$('home').onclick=()=>{dash();view('home')};
+$('new').addEventListener('click',()=>view('card'));$('blank').addEventListener('click',()=>view('card'));
+$('wa').onclick=()=>{const m=el('Mobile').value.replace(/\D/g,'');if(document.body.classList.contains('home')||m.length<10)return say('Open a card with a mobile number.');
+const t={Received:'has been received for service',Completed:'service is completed and it is ready',Delivered:'has been delivered'}[el('Status').value]||'is with us';
+window.open('https://wa.me/'+(m.length===10?'91':'')+m+'?text='+encodeURIComponent('Dear '+el('Customer').value+', your oxygen concentrator ('+el('Serial no.').value+') '+t+'. - Mediscope'))};
+$('cfgbtn').onclick=()=>{$('co').value=CFG.company||'';$('br').value=[...el('Brand').options].map(o=>o.value).filter(Boolean).join('\n');
+const m={};box().forEach(b=>(m[b.name]=m[b.name]||[]).push(b.value));$('cl').value=Object.entries(m).map(([n,o])=>n+' | '+o.join('/')).join('\n');view('cfg')};
+$('cfgsave').onclick=()=>{if(!leave())return;const lines=id=>$(id).value.split('\n').map(x=>x.trim()).filter(Boolean);
+CFG={company:$('co').value.trim(),brands:lines('br'),checks:lines('cl').map(x=>{const [n,o]=x.split('|');return [n.trim(),(o||'Yes').split('/').map(v=>v.trim()).join('|')]}),d:1};
+put('_cfg',JSON.stringify(CFG));dirty=false;sync().finally(()=>location.reload())};
+list();fresh();role();sync();
 </script></body></html>
