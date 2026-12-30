@@ -65,7 +65,8 @@ h3{scroll-margin-top:56px;font-size:15px;padding:8px}
 #checks td:last-child{display:flex;gap:8px;border-bottom:1px solid #9fb3c8;padding-bottom:12px}#checks td label{flex:1;min-height:46px;display:flex;align-items:center;justify-content:center;margin:0;font-size:15px}#checks input{width:18px;height:18px;margin-right:8px}
 }
 #toast{position:fixed;left:8px;right:8px;bottom:130px;z-index:15;background:#222;color:#fff;padding:10px;border-radius:8px;text-align:center}#toast[hidden]{display:none}
-@media print{#toast,#login,#tabs,#bar,#jump{display:none!important}body{padding:0}}
+#del{display:block;margin:16px auto;padding:10px 16px;border:1px solid #a00;border-radius:6px;background:#fff;color:#a00}#del[hidden]{display:none}
+@media print{#del,#toast,#login,#tabs,#bar,#jump{display:none!important}body{padding:0}}
 #hist button{display:block;width:100%;text-align:left;margin:4px 0;padding:8px;border:1px solid #9fb3c8;border-radius:6px;background:#fff6c2;font:13px Arial}#next{display:block;width:100%;margin:8px 0;padding:12px;border:1px dashed #17365d;border-radius:8px;background:#fff;color:#17365d;font:bold 14px Arial}
 .sub td,.sub td:first-child{background:#17365d;color:#fff;font-weight:bold;width:auto}
 @media print{.sub td,.sub td:first-child{background:#ddd;color:#000}@page{size:A4 portrait;margin:7mm}#hist,#next{display:none!important}#card{width:100%}body{font-size:11pt}h1{font-size:20pt;padding:1.5mm}h2{font-size:12pt}h3{font-size:11pt;margin-top:2mm}.f{font-size:10.5pt;padding-top:1.8mm}.f input,.f select{font-size:11.5pt!important}td,th{padding:0 2mm;height:5mm;line-height:1.15;font-size:10.5pt}td label{min-width:30mm}input[type=checkbox]{margin-right:1.5mm}#bill{display:none}.s{margin-top:13mm}main,table,.s{break-inside:avoid}}
@@ -91,6 +92,7 @@ h3{scroll-margin-top:56px;font-size:15px;padding:8px}
 <h3>4. Complaint and notes</h3><div id="notes"></div>
 <h3>5. Technician and handover</h3><div class="g" id="end"></div>
 <div class="g" id="bill"><label class="f">Billed<input type="checkbox" name="Billed" value="Yes"></label></div>
+<button id="del" hidden>Delete this card</button>
 <div class="s"><div>Technician signature</div></div>
 </main>
 <script>
@@ -135,7 +137,7 @@ if(!k||!el('Customer').value.trim()){if(!auto)say('Enter the job card number and
 if(db[k]&&k!==current&&(auto||!confirm(k+' already exists. Replace it?')))return false;
 const r={};txt().forEach(i=>r[i.name]=i.value);box().forEach(i=>{r[i.name]=r[i.name]||'';if(i.checked)r[i.name]=i.value});
 r.id=(current&&db[current]&&db[current].id)||Date.now()+'-'+Math.random().toString(36).slice(2);r.u=Date.now();r.d=1;
-const next={...db,[k]:{...(current?db[current]:{}),...r}};if(current&&current!==k&&/\/D\d+-/.test(current))delete next[current];
+const next={...db,[k]:{...(current?db[current]:{}),...r}};if(current&&current!==k&&/-\d+$/.test(current))delete next[current];
 try{if(!ok)throw 0;localStorage.setItem(KEY,JSON.stringify(next))}catch(e){say('Not saved: this browser is blocking storage.');return false}
 db=next;current=k;dirty=false;list();say((auto?'Auto saved ':'Saved ')+k);if(auto)soon();else sync();return true}
 $('save').onclick=()=>save();
@@ -158,11 +160,14 @@ build(el('Brand').value);marks();say(old.length+' earlier card(s). Last: '+old[0
 const get=k=>{try{return localStorage.getItem(KEY+k)||''}catch(e){return ''}},put=(k,v)=>localStorage.setItem(KEY+k,v);
 let busy=false,again=false,userOp=null;
 async function sync(){const url=get('_url');if(!url||!ok||!get('_tok'))return;if(busy){again=true;return}busy=true;
-try{const op=userOp,send=Object.entries(db).filter(([k,r])=>r.d).map(([k,r])=>({...r,'Job card no.':k}));
+try{const op=userOp,send=Object.entries(db).filter(([k,r])=>r.d).map(([k,r])=>({...r,'Job card no.':k})).concat(gone());
 const res=await(await fetch(url,{method:'POST',credentials:'omit',body:JSON.stringify({tok:get('_tok'),dev:get('_dev'),since:+get('_since')||0,records:send,config:CFG.d?CFG:null,userOp:op})})).json();
 if(res.error)throw Error(res.error);
-for(const r of send){const k=r['Job card no.'];if(db[k].u===r.u&&!res.clash.includes(k))db[k].d=0}
+put('_del',JSON.stringify(gone().filter(g=>!send.some(s=>s.id===g.id)||res.clash.includes(g['Job card no.']))));
+for(const r of send){const k=r['Job card no.'];if(db[k]&&db[k].u===r.u&&!res.clash.includes(k))db[k].d=0}
 for(const r of res.records){const k=r['Job card no.'],o=Object.keys(db).find(x=>x!==k&&db[x].id===r.id);
+if(r.del){for(const x of [o,k])if(x&&db[x]&&db[x].id===r.id){delete db[x];if(current===x)fresh()}continue}
+if(gone().some(g=>g.id===r.id))continue;
 if(o){db[k]=db[o].d?{...db[o],'Job card no.':k}:{...r,d:0};delete db[o];if(current===o){current=k;el('Job card no.').value=k}}if(!db[k]||!db[k].d)db[k]={...r,d:0}}
 put('',JSON.stringify(db));put('_user',res.user);put('_role',res.role);if(op&&userOp===op){userOp=null;$('un').value=$('up').value=''}if(res.users)users(res.users);
 if(res.config){const changed=JSON.stringify({...CFG,d:0})!==JSON.stringify({...res.config,d:0});CFG={...res.config,d:0};put('_cfg',JSON.stringify(CFG));if(changed&&!dirty&&document.body.classList.contains('home'))location.reload()}
@@ -171,6 +176,8 @@ say(res.userMsg?res.userMsg:res.clash.length?'Same number used on two devices, n
 catch(e){if(e.message==='LOGIN'){put('_tok','');put('_role','');role();showLogin('Please log in again. Cards on this phone are safe.')}say('Saved on this device. Not synced: '+e.message)}
 busy=false;if(again){again=false;sync()}}
 $('sync').onclick=()=>{if(!get('_url'))return say('Press Setup first.');sync()};
+const gone=()=>{try{return JSON.parse(get('_del'))||[]}catch(e){return []}};
+$('del').onclick=()=>{const k=current,r=db[k];if(!r||!confirm('Delete job card '+k+'?'))return;clearTimeout(timer);put('_del',JSON.stringify([...gone(),{...r,'Job card no.':k,del:1,u:Date.now()}]));delete db[k];put('',JSON.stringify(db));dirty=false;fresh();list();$('home').click();say('Deleted '+k);sync()};
 const post=async o=>(await fetch(get('_url'),{method:'POST',credentials:'omit',body:JSON.stringify({records:[],since:Number.MAX_SAFE_INTEGER,...o})})).json();
 function showLogin(t){$('login').hidden=false;$('lurl').hidden=!!get('_url');$('lmsg').textContent=t||''}
 $('lgo').onclick=async()=>{const u=$('lurl').value.trim();if(u)put('_url',u);if(!get('_url'))return showLogin('Enter the web app URL.');$('lgo').disabled=true;$('lmsg').textContent='Logging in…';
@@ -217,7 +224,7 @@ function users(a){$('users').replaceChildren(...a.map(([n,r,on])=>{const d=docum
 if(on!=='No')d.append(btn('Remove',()=>{if(confirm('Remove '+n+'?')){userOp={name:n,remove:true};sync()}}));return d}))}
 $('uadd').onclick=()=>{const name=$('un').value.trim();if(!name)return say('Enter the staff name.');userOp={name,pin:$('up').value.trim(),role:$('ur').value};sync()};
 $('big').onclick=()=>$('new').click();
-function hist(){const s=el('Serial no.').value.trim().toLowerCase(),a=s?Object.entries(db).filter(([k,r])=>k!==current&&(r['Serial no.']||'').trim().toLowerCase()===s).sort((x,y)=>(y[1]['Starting date']||'').localeCompare(x[1]['Starting date']||'')):[];
+function hist(){$('del').hidden=!db[current]||get('_role')!=='Admin';const s=el('Serial no.').value.trim().toLowerCase(),a=s?Object.entries(db).filter(([k,r])=>k!==current&&(r['Serial no.']||'').trim().toLowerCase()===s).sort((x,y)=>(y[1]['Starting date']||'').localeCompare(x[1]['Starting date']||'')):[];
 $('hist').replaceChildren(...a.map(([k,r])=>{const done=Object.keys(r).filter(n=>r[n]==='Replaced'||r[n]==='Rectified').map(n=>n+' '+r[n].toLowerCase());
 return btn([r['Starting date'],k,r.Status,done.join(', '),r['Customer complaint'],r['Technician notes']].filter(Boolean).join(' | '),()=>openCard(k))}));
 if(a.length){const t=document.createElement('b');t.textContent='Earlier service of this machine: '+a.length;$('hist').prepend(t)}}
